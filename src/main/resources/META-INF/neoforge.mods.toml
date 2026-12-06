@@ -1,0 +1,90 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+# ============================================================================
+#  单一 modId（heightfix）承载「正反两个方向」的全部功能。
+#  Java 包仍分为 com.hexieheightfix.* 与 com.kuayueheightfix.*，两套 Mixin 配置
+#  由下面的 [[mixins]] 显式登记。
+# ============================================================================
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_author}"
+logoFile="icon.png"
+description='''
+HeightFix 是一个独立的 Create 铁路兼容 Addon，让 Hexie（CRH 和谐号）与 Kuayue（跨越）两套铁路的列车可以互相通行。
+本版本把原先「正方向 / 反方向」两个模组整合进同一个 jar，只需安装这一个文件。
+
+方向一：外来列车（Create / Kuayue）跑在 Hexie 轨道上
+1) 轨道高度差：Hexie 钢轨顶面 0.75 格，Kuayue / Create 为 0.375 格，外来列车会「陷进钢轨」。
+2) 不兼容判定：轨道类型对象不同，列车被判为行驶在错误轨道上，每 tick 被清零速度（表现为「爬行」）。
+3) 寻路集合：导航认为 Hexie 轨道不可达，时刻表与自动驾驶无法规划经过 Hexie 的路线。
+4) 跨网络搬车：潜行 + Create 扳手右键 Hexie 轨道，把列车迁移到该铁路网络。
+
+方向二：Hexie 列车跑在 Kuayue 轨道上
+1) 视觉高度差：为 0.75 钢轨设计的 Hexie 列车在 Kuayue 轨道上会悬空 0.375 格，需要压低。
+2) 不兼容判定：同上，逐端放宽，材质接缝处也能通过。
+3) 寻路集合：把 kuayue:* 全部轨道类型并入导航的可寻路类型集合。
+4) 跨网络搬车：潜行 + Create 扳手右键 Kuayue 轨道，把列车迁移到该铁路网络。
+
+做法（不修改任何原模组源码）：
+- 抬升 / 压低列车实体，量值可在配置中按像素微调（1 像素 = 1/16 格）。
+- 在 Carriage 层逐端放宽「不兼容轨道」判定，仅对目标命名空间的轨道生效。
+- 把目标轨道类型并入导航的可寻路类型集合，支持时刻表与自动驾驶。
+- 迁移复用 Create 原生 TrainRelocator.relocate：不解散重组、校验不过则完全不改；仅支持直道落点。
+
+兼容性：未安装 Hexie / Kuayue 时对应的一半自动跳过，不会崩溃；不修改 Create / Hexie / Kuayue 的代码与存档数据。
+配置：config/heightfix-hexie-common.toml（方向一）、config/heightfix-kuayue-common.toml（方向二）。
+'''
+
+# ---------------------------------------------------------------------------
+#  Mixin 配置必须在这里声明。NeoForge 21.1 的 ModFileParser.getMixinConfigs()
+#  只读取本文件的 [[mixins]] 表，不读取 MANIFEST.MF 的 MixinConfigs 属性；
+#  少了这几段，mixin json 就算在 jar 里也不会被加载（静默无效）。
+#  requiredMods：对应模组缺失时整份配置不注册。
+# ---------------------------------------------------------------------------
+[[mixins]]
+    config="heightfix-hexie.mixins.json"
+    requiredMods=["hexie"]
+
+[[mixins]]
+    config="heightfix-kuayue.mixins.json"
+    requiredMods=["kuayue"]
+
+[[dependencies.${mod_id}]]
+    modId="create"
+    type="required"
+    versionRange="[${create_version},6.1)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="hexie"
+    type="optional"
+    versionRange="[1.0.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="kuayue"
+    type="optional"
+    versionRange="[1.0.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="[${minecraft_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"

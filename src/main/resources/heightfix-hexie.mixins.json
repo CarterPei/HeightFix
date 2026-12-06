@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.hexieheightfix.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "defaultRequire": 0,
+  "plugin": "com.hexieheightfix.mixin.HeightFixMixinPlugin",
+  "mixins": [
+    "TrackHeightMixin",
+    "BogeyCompatibilityMixin",
+    "CarriageBogeyAccessor",
+    "CarriageIncompatibleMixin",
+    "NavigationPathfindingMixin",
+    "TrainEntityLiftMixin"
+  ],
+  "client": [],
+  "server": []
+}

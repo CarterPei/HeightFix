@@ -1,23 +1,6 @@
 #!/usr/bin/env bash
-# ============================================================================
-#  HeightFix 一键构建脚本（合并版：单一 jar 承载正 / 反两个方向）
-#
-#  与旧脚本的差异：
-#    * 源码树里同时含 com.hexieheightfix.* 与 com.kuayueheightfix.*，一次编译、一个 jar；
-#    * 产物固定命名 HeightFix-1.0.0-alpha.jar（不再从 mod_id/version 拼）；
-#    * Mixin 配置改用 neoforge.mods.toml 的 [[mixins]] 声明（NeoForge 21.1 的唯一入口），
-#      打包后逐项校验：toml 声明的配置在 jar 内存在、配置里列的 mixin 类在 jar 内存在。
-#
-#  用法：
-#    ./build.sh               # 构建
-#    ./build.sh --install     # 构建并复制到测试实例的 mods 目录
-#
-#  可用环境变量覆盖：
-#    JDK         JDK 路径（默认 /d/.minecraft/runtime/java-runtime-delta）
-#    MC_DIR      .minecraft 目录（默认 /d/.minecraft）
-#    INSTANCE    版本实例名（默认 1.21.1-NeoForge_TEST）
-#    NEO_VER     NeoForge 版本（默认 21.1.268）
-# ============================================================================
+# 用法：./build.sh [--install]
+# 可覆盖：JDK / MC_DIR / INSTANCE / NEO_VER
 set -euo pipefail
 
 PROJ="$(cd "$(dirname "$0")" && pwd)"
@@ -64,9 +47,7 @@ copy_mod() { # $1=output name $2=keyword
 }
 copy_mod create.jar    "create-1.21.1-6"
 copy_mod hexie.jar     "Hexie-1.21.1"
-copy_mod kuayue.jar    "kuayue-1.0"
 copy_mod kasuga_lib.jar "kasuga_lib-"
-copy_mod railways.jar  "railways-0.3"
 
 # ------------------------- 1.5 MixinExtras（NeoForge 以 jarjar 内嵌，编译期解出来）
 say "Preparing MixinExtras"
@@ -203,7 +184,7 @@ JAR_PATH="$LIBDIR/$ARTIFACT"
 # 真正生效的是 toml —— 所以下面的校验以 toml 为准。
 cat > "$BUILD/MANIFEST.MF" <<EOF
 Manifest-Version: 1.0
-MixinConfigs: heightfix-hexie.mixins.json,heightfix-kuayue.mixins.json
+MixinConfigs: heightfix-hexie.mixins.json
 
 EOF
 
@@ -250,12 +231,12 @@ for cfg in configs:
         problems.append(f'{cfg} 的 plugin 类缺失: {plugin}')
     print(f'  {cfg}: {len(data["mixins"])} 个 mixin, plugin={plugin}')
 
-# 7.3 两侧包都在、无残留旧 modId 资源
-for need in ['com/hexieheightfix/HexieHeightFix.class',
-             'com/kuayueheightfix/KuayueHeightFix.class']:
+# 7.3 主类存在、无残留旧 mixin 配置
+for need in ['com/hexieheightfix/HexieHeightFix.class']:
     if need not in names:
         problems.append(f'jar 内缺少 {need}')
-stale = [n for n in names if n in ('hexieheightfix.mixins.json', 'kuayueheightfix.mixins.json')]
+stale = [n for n in names if n in ('hexieheightfix.mixins.json', 'kuayueheightfix.mixins.json',
+                                    'heightfix-kuayue.mixins.json')]
 if stale:
     problems.append(f'存在旧 mixin 配置名: {stale}')
 if problems:
@@ -268,7 +249,6 @@ PY
 
 if [ "$INSTALL" = "1" ]; then
   say "Installing to test instance"
-  # 合并后只允许存在一个 jar：先清掉旧的单方向产物，避免重复加载
   rm -f "$MODS/heightfix-1.0.2-alpha.jar" "$MODS/kuayueheightfix-1.0.1-alpha.jar"
   cp "$JAR_PATH" "$MODS/$ARTIFACT"
   echo "  copied to $MODS/$ARTIFACT"

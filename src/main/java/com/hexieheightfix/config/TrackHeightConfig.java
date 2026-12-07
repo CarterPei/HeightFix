@@ -4,46 +4,29 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 
-/**
- * 轨道高度配置。
- *
- * <p>对外统一使用「米」作为单位，内部计算时再根据 Create 实际的单位体系进行转换。
- * 补偿方向与正负号在此处集中定义，避免在多个环节重复应用同一偏移量。</p>
- *
- * <p>同步策略：本配置属于 <b>服务端权威 + 客户端同步</b> 语义。
- * 由于轨道高度/列车网络是逻辑侧（服务端）数据，实际生效值以服务端为准；
- * 客户端仅用于渲染显示一致性，联机时读取服务端下发的同一份数值。
- * 本骨架先用 COMMON 配置类型承载（NeoForge 的 COMMON 会在服务端与客户端各自加载，
- * 但会以服务端值参与同步逻辑），待接入 Create 实际同步管道后可在
- * {@code onConfigReload} 里做二次下发。</p>
- */
 public final class TrackHeightConfig {
 
     private static final String CATEGORY = "track_height";
     private static final String LIFT_CATEGORY = "train_lift";
     private static final String MIGRATION_CATEGORY = "migration";
 
-    /** 正方向（外来列车驶上 Hexie 轨道）的配置文件名。 */
     public static final String FILE_NAME = "heightfix-hexie-common.toml";
 
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
     private static final ModConfigSpec SPEC;
 
-    // 高度参数（单位：米）
     private static final ModConfigSpec.BooleanValue ENABLED;
     private static final ModConfigSpec.DoubleValue HEXIE_RAIL_HEIGHT;
     private static final ModConfigSpec.DoubleValue KUAYUE_RAIL_HEIGHT;
     private static final ModConfigSpec.DoubleValue MEASUREMENT_TOLERANCE;
-    // 理论高度差（由两个高度自动推导的派生值，不单独作为可写配置，见 offsetMeters()）
+
     private static final ModConfigSpec.DoubleValue OFFSET_METERS;
 
-    // 列车实体抬升参数（单位：米）
     private static final ModConfigSpec.BooleanValue LIFT_ENABLED;
     private static final ModConfigSpec.DoubleValue LIFT_METERS;
     private static final ModConfigSpec.IntValue LIFT_EXTRA_PIXELS;
     private static final ModConfigSpec.BooleanValue LIFT_ONLY_FOREIGN_BOGEY;
 
-    // 扳手列车迁移参数
     private static final ModConfigSpec.BooleanValue MIGRATION_ENABLED;
     private static final ModConfigSpec.DoubleValue MIGRATION_RADIUS;
 
@@ -79,7 +62,6 @@ public final class TrackHeightConfig {
 
         BUILDER.pop();
 
-        // ---------------------------------------------------------------- 列车实体抬升
         BUILDER.comment("列车实体抬升参数（单位：米）",
                         "Hexie 轨道的钢轨是自定义 OBJ 模型，钢轨顶面比方块内标准高度更高，",
                         "而 Create 列车的位置由轨道曲线决定、不随轨道模型变化，",
@@ -118,7 +100,6 @@ public final class TrackHeightConfig {
 
         BUILDER.pop();
 
-        // ---------------------------------------------------------------- 扳手列车迁移
         BUILDER.comment("扳手列车迁移参数",
                         "用法：潜行 + 用 Create 扳手右键一条 Hexie 轨道，"
                         + "把附近（或你正骑乘）的列车迁移到这条轨道所属的铁路网络。",
@@ -146,61 +127,39 @@ public final class TrackHeightConfig {
     private TrackHeightConfig() {
     }
 
-    /**
-     * 注册配置。
-     *
-     * <p><b>必须显式指定文件名：</b>合并后正反两个方向共用一个 modId（{@code heightfix}），
-     * 若都用默认命名，两份 COMMON 配置会同时落到 {@code heightfix-common.toml} 上互相覆盖。
-     * 依据：{@code ConfigTracker.defaultConfigName()} 的格式是 {@code %s-%s.toml}（modId + type.extension），
-     * 而 {@code ModContainer.registerConfig(type, spec, fileName)} 会把这个名字原样使用。</p>
-     */
     public static void register(ModContainer container) {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, SPEC, FILE_NAME);
     }
 
-    /** 是否启用高度补偿。 */
     public static boolean enabled() {
         return ENABLED.get();
     }
 
-    /** Hexie 轨道实测高度（米）。 */
     public static double hexieRailHeight() {
         return HEXIE_RAIL_HEIGHT.get();
     }
 
-    /** Kuayue 轨道实测高度（米）。 */
     public static double kuayueRailHeight() {
         return KUAYUE_RAIL_HEIGHT.get();
     }
 
-    /** 测量误差（米）。 */
     public static double measurementTolerance() {
         return MEASUREMENT_TOLERANCE.get();
     }
 
-    /** 手动配置的理论高度差（米）。 */
     public static double offsetMetersConfigured() {
         return OFFSET_METERS.get();
     }
 
-    /**
-     * 由两个实测高度自动推导的高度差（米）。
-     * <p>约定：补偿量 = hexieRailHeight - kuayueRailHeight，即把 Hexie 轨道"降低"到
-     * 与 Kuayue 一致所需的负向偏移（正负号由调用方统一约定，见 {@link TrackHeightHelper}）。</p>
-     */
     public static double offsetMetersAuto() {
         return hexieRailHeight() - kuayueRailHeight();
     }
 
-    /**
-     * 取最终生效的高度差（米）。
-     * <p>默认信任用户手动配置值；若用户未特别调整而两者显著不一致，则以自动推导值为准并记录告警。</p>
-     */
     public static double effectiveOffsetMeters() {
         double configured = offsetMetersConfigured();
         double auto = offsetMetersAuto();
         if (Math.abs(configured - auto) > measurementTolerance()) {
-            // 配置值与实测高度差明显不一致：以自动推导为准，避免正负号/方向错误
+
             return auto;
         }
         return configured;
@@ -210,29 +169,22 @@ public final class TrackHeightConfig {
         return SPEC;
     }
 
-    // ------------------------------------------------------------------ 列车抬升
-    /** 是否启用列车实体抬升。 */
     public static boolean entityLiftEnabled() {
         return LIFT_ENABLED.get();
     }
 
-    /** 列车实体抬升高度（米）。 */
     public static double entityLiftMeters() {
         return LIFT_METERS.get();
     }
 
-    /** 在高度差之外额外抬升的像素数（1 像素 = 1/16 方块）。 */
     public static int extraLiftPixels() {
         return LIFT_EXTRA_PIXELS.get();
     }
 
-    /** 是否只抬升非 Hexie 转向架的车厢。 */
     public static boolean onlyForeignBogey() {
         return LIFT_ONLY_FOREIGN_BOGEY.get();
     }
 
-    // ------------------------------------------------------------------ 扳手迁移
-    /** 是否启用扳手列车迁移（潜行 + 扳手右键 Hexie 轨道）。 */
     public static boolean wrenchMigrationEnabled() {
         try {
             return MIGRATION_ENABLED.get();
@@ -241,7 +193,6 @@ public final class TrackHeightConfig {
         }
     }
 
-    /** 搜索目标列车的半径（格）。 */
     public static double migrationRadius() {
         try {
             return MIGRATION_RADIUS.get();

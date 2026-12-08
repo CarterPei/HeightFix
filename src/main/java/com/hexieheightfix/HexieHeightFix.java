@@ -37,5 +37,7 @@ public final class HexieHeightFix {
         }
 
         modEventBus.addListener(FMLCommonSetupEvent.class, event -> event.enqueueWork(HeightSelfTest::run));
+
+        com.kuayueheightfix.KuayueHeightFix.init(modEventBus, modContainer);
     }
 }

@@ -14,7 +14,9 @@ BUILD="$PROJ/build"
 TOOLS="$BUILD/tools"
 LIBDIR="$BUILD/libs"
 OUT="$BUILD/classes"
-ARTIFACT="HeightFix-1.0.0-alpha.jar"
+MOD_VER="$(sed -n 's/^mod_version=//p' gradle.properties | head -1 | tr -d '[:space:]')"
+[ -n "$MOD_VER" ] || { echo "gradle.properties 缺少 mod_version" >&2; exit 1; }
+ARTIFACT="HeightFix-$MOD_VER.jar"
 
 INSTALL=0
 [ "${1:-}" = "--install" ] && INSTALL=1
@@ -143,6 +145,15 @@ print(f'  source files: {len(srcs)}')
 PY
 
 # ------------------------------------------------------------------ 4. 编译
+# ------------------------------------------------- 4.0 Mixin 注入签名静态校验
+# 两次实机崩溃都源于「@Inject 回调类型与目标返回类型不匹配」，编译前先拦住。
+say "Checking mixin signatures"
+if command -v python >/dev/null 2>&1; then
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python "$PROJ/tools/check-mixins.py" || die "mixin 注入签名校验失败（见上）"
+else
+    echo "  python 不可用，跳过校验"
+fi
+
 say "Compiling"
 rm -rf "$OUT"; mkdir -p "$OUT"
 "$JDK/bin/javac" -encoding UTF-8 --release 21 -nowarn @build/arg/javac.args
@@ -184,7 +195,7 @@ JAR_PATH="$LIBDIR/$ARTIFACT"
 # 真正生效的是 toml —— 所以下面的校验以 toml 为准。
 cat > "$BUILD/MANIFEST.MF" <<EOF
 Manifest-Version: 1.0
-MixinConfigs: heightfix-hexie.mixins.json
+MixinConfigs: heightfix-hexie.mixins.json,heightfix-kuayue.mixins.json,heightfix-bridge.mixins.json
 
 EOF
 
@@ -196,10 +207,10 @@ echo "  output: $JAR_PATH  ($(du -h "$JAR_PATH" | cut -f1))"
 
 # --------------------------------------------------------- 7. 打包后结构自校验
 say "Verifying packaged jar"
-python3 - "$JAR_PATH" <<'PY'
+python3 - "$JAR_PATH" "$MOD_VER" <<'PY'
 import json, re, sys, zipfile
 
-jar_path = sys.argv[1]
+jar_path, mod_ver = sys.argv[1], sys.argv[2]
 zf = zipfile.ZipFile(jar_path)
 names = zf.namelist()
 problems = []
@@ -209,8 +220,8 @@ toml = zf.read('META-INF/neoforge.mods.toml').decode('utf-8')
 mod_ids = re.findall(r'^modId\s*=\s*"([^"]+)"', toml, re.M)
 if mod_ids != ['heightfix']:
     problems.append(f'mods.toml 里的 modId 应只有 heightfix，实际 {mod_ids}')
-if 'version="1.0.0-alpha"' not in toml.replace(' ', ''):
-    problems.append('mods.toml 的 version 不是 1.0.0-alpha')
+if f'version="{mod_ver}"' not in toml.replace(' ', ''):
+    problems.append(f'mods.toml 的 version 不是 {mod_ver}')
 
 # 7.2 [[mixins]] 声明的配置必须存在，且其中列出的类必须已编译进 jar
 configs = re.findall(r'^\s*config\s*=\s*"([^"]+)"', toml, re.M)
@@ -232,11 +243,11 @@ for cfg in configs:
     print(f'  {cfg}: {len(data["mixins"])} 个 mixin, plugin={plugin}')
 
 # 7.3 主类存在、无残留旧 mixin 配置
-for need in ['com/hexieheightfix/HexieHeightFix.class']:
+for need in ['com/hexieheightfix/HexieHeightFix.class',
+             'com/kuayueheightfix/KuayueHeightFix.class']:
     if need not in names:
         problems.append(f'jar 内缺少 {need}')
-stale = [n for n in names if n in ('hexieheightfix.mixins.json', 'kuayueheightfix.mixins.json',
-                                    'heightfix-kuayue.mixins.json')]
+stale = [n for n in names if n in ('hexieheightfix.mixins.json', 'kuayueheightfix.mixins.json')]
 if stale:
     problems.append(f'存在旧 mixin 配置名: {stale}')
 if problems:
@@ -249,7 +260,12 @@ PY
 
 if [ "$INSTALL" = "1" ]; then
   say "Installing to test instance"
-  rm -f "$MODS/heightfix-1.0.2-alpha.jar" "$MODS/kuayueheightfix-1.0.1-alpha.jar"
+  # 先清掉本 Addon 的旧 jar（只匹配 heightfix / kuayueheightfix 前缀，不动其他模组）
+  for old in "$MODS"/HeightFix-*.jar "$MODS"/heightfix-*.jar "$MODS"/kuayueheightfix-*.jar; do
+    [ -e "$old" ] || continue
+    rm -f "$old"
+    echo "  removed: $(basename "$old")"
+  done
   cp "$JAR_PATH" "$MODS/$ARTIFACT"
   echo "  copied to $MODS/$ARTIFACT"
 fi

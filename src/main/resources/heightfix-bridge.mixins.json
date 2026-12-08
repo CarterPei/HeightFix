@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.kuayueheightfix.mixin.bridge",
+  "compatibilityLevel": "JAVA_21",
+  "defaultRequire": 0,
+  "plugin": "com.kuayueheightfix.mixin.bridge.BridgeMixinPlugin",
+  "mixins": [
+    "CreateRailwayBackendSupportsMixin",
+    "CreateRailwayBackendSurfaceHeightMixin",
+    "BogeyRailwayRegistryAllowsMixin",
+    "HexieAutoRouteDiagMixin",
+    "HexiePreviewDiagMixin",
+    "TrackRouteContinuityMixin",
+    "RigidCouplerClosureMixin",
+    "HexieMotionDiagMixin",
+    "HexieCommandDiagMixin",
+    "HexieTractionDiagMixin",
+    "HexiePreviewExitDiagMixin",
+    "HexieFindNextDiagMixin"
+  ],
+  "client": [],
+  "server": []
+}

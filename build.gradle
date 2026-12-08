@@ -9,7 +9,7 @@ version = mod_version
 group = mod_group
 
 base {
-    // 产物名 = archivesName-version.jar = HeightFix-1.0.0-alpha.jar，与 build.sh 保持一致
+    // 产物名 = archivesName-version.jar，version 取自 gradle.properties 的 mod_version
     archivesName = 'HeightFix'
 }
 

@@ -22,13 +22,27 @@ HeightFix 是一个独立的 Create 铁路兼容 Addon，让 Kuayue（跨越）�
 - 把 hexie 轨道类型并入导航的可寻路类型集合，支持时刻表与自动驾驶。
 - 迁移复用 Create 原生 TrainRelocator.relocate：不解散重组、校验不过则完全不改；仅支持直道落点。
 
-兼容性：未安装 Hexie 时整块功能自动跳过，不会崩溃；不修改 Create / Hexie / Kuayue 的代码与存档数据。
-配置：config/heightfix-hexie-common.toml
+兼容性：未安装 Hexie 或 Kuayue 时对应方向自动跳过，不会崩溃；不修改 Create / Hexie / Kuayue 的代码与存档数据。
+配置：config/heightfix-hexie-common.toml（正方向）、config/heightfix-kuayue-common.toml（反方向）
+
+反方向（Hexie 列车驶上 Kuayue 轨道，需 Kuayue）：
+- 路线桥接（运行时注入，不修改 Hexie 的源文件与 jar）：把 Kuayue 材质接进 Hexie 的材质表、轨面高度与转向架白名单，使 Hexie 车辆能真实迁移并行驶在 Kuayue 轨道上。
+- 逐端复算不兼容判定，只放宽确实压在 Kuayue 轨道上的那一端。
+- 把 Kuayue 轨道类型并入 Hexie 转向架的可寻路集合，使时刻表与自动驾驶可规划跨线路线。
+- 默认排除 kuayue:meter（米轨轨距与模型偏移均与其余材质不同，可配置开启）。
 '''
 
 [[mixins]]
     config="heightfix-hexie.mixins.json"
     requiredMods=["hexie"]
+
+[[mixins]]
+    config="heightfix-kuayue.mixins.json"
+    requiredMods=["kuayue"]
+
+[[mixins]]
+    config="heightfix-bridge.mixins.json"
+    requiredMods=["hexie","kuayue"]
 
 [[dependencies.${mod_id}]]
     modId="create"
@@ -39,6 +53,13 @@ HeightFix 是一个独立的 Create 铁路兼容 Addon，让 Kuayue（跨越）�
 
 [[dependencies.${mod_id}]]
     modId="hexie"
+    type="optional"
+    versionRange="[1.0.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="kuayue"
     type="optional"
     versionRange="[1.0.0,)"
     ordering="AFTER"

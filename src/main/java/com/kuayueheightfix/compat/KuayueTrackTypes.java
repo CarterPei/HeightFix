@@ -1,121 +1,103 @@
 package com.kuayueheightfix.compat;
 
 import com.kuayueheightfix.config.KuayueHeightConfig;
-import com.simibubi.create.content.trains.track.ITrackBlock;
+import com.mojang.logging.LogUtils;
+import com.simibubi.create.content.trains.bogey.BogeyStyle;
 import com.simibubi.create.content.trains.track.TrackMaterial;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.state.BlockState;
 import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * Kuayue 轨道类型（{@link TrackMaterial.TrackType}）的运行时枚举器。
- *
- * <p><b>为什么需要它：</b>Create 的 {@code Navigation.search(...)} 会按车厢转向架收集
- * 「可寻路类型」并取交集：</p>
- * <pre>
- * types.addAll(首节车厢.leadingBogey().type.getValidPathfindingTypes(style));
- * types.retainAll(其余车厢.leadingBogey().type.getValidPathfindingTypes(style));
- * types.retainAll(其余车厢.trailingBogey().type.getValidPathfindingTypes(style));
- * if (types.isEmpty()) return;    // 直接放弃寻路
- * </pre>
- * <p>而 {@code AbstractBogeyBlock.getValidPathfindingTypes} 的默认实现只有一行
- * {@code return ImmutableSet.of(getTrackType(style));} —— Hexie 的转向架没有覆写它
- * （{@code HexieBogeyBlock.getTrackType} 是 final，固定返回 {@code hexie:standard}），
- * 于是集合里<b>永远没有 Kuayue 的轨道类型</b>，时刻表与自动驾驶认为 Kuayue 轨道不可达。</p>
- *
- * <p>本类只做一件事：从 {@link TrackMaterial#ALL} 里挑出
- * {@code trackType.id} 命名空间等于配置项的轨道类型（默认 {@code kuayue}）。</p>
- *
- * <p>Kuayue 自己注册的材质（字节码 {@code willow.train.kuayue.initial.create.AllTrackMaterial}）：
- * {@code standard}、{@code ballastless}、{@code tieless}、{@code meter}、{@code guard}，
- * 命名空间由 kasuga_lib 的 registry 决定，均为 {@code kuayue}，因此按命名空间筛选即可，
- * 不需要硬编码任何具体 ID —— Kuayue 增删材质时本模组无需改动。</p>
+ * 目标轨道类型集合：从 {@link TrackMaterial#ALL} 里按 {@code trackType.id} 的命名空间枚举，
+ * 不硬编码任何注册 ID，因此对方新增材质时无需改代码。
  */
 public final class KuayueTrackTypes {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("KuayueHeightFix");
+    /** Hexie 转向架 style 的命名空间，用于区分「谁的转向架」。 */
+    public static final String HEXIE_NAMESPACE = "hexie";
 
-    /** 已解析结果，同时记录解析时使用的命名空间（命名空间可配置，变了需要重算）。 */
-    private static volatile Set<TrackMaterial.TrackType> cached;
+    private static final Logger LOGGER = LogUtils.getLogger();
 
-    private static volatile String cachedNamespace;
-
-    private static boolean missingLogged;
+    private static int cachedRevision = -1;
+    private static Set<TrackMaterial.TrackType> cached = Set.of();
+    private static boolean loggedResult;
 
     private KuayueTrackTypes() {
     }
 
-    /**
-     * 所有属于目标命名空间（默认 {@code kuayue}）的轨道类型。
-     * 找不到时返回空集合（调用方应视为「不处理」）。
-     */
-    public static Set<TrackMaterial.TrackType> all() {
-        String namespace = KuayueHeightConfig.trackNamespace();
-        Set<TrackMaterial.TrackType> local = cached;
-        if (local != null && namespace.equals(cachedNamespace)) {
-            return local;
-        }
-        Set<TrackMaterial.TrackType> found = new LinkedHashSet<>();
-        try {
-            for (TrackMaterial material : TrackMaterial.ALL.values()) {
-                if (material == null || material.trackType == null) {
-                    continue;
-                }
-                ResourceLocation typeId = material.trackType.id;
-                if (typeId != null && namespace.equals(typeId.getNamespace())) {
-                    found.add(material.trackType);
-                }
-            }
-        } catch (Throwable failure) {
-            // 注册表尚未就绪：本次返回空，不缓存，下次重试
-            return Collections.emptySet();
-        }
-        if (found.isEmpty()) {
-            if (!missingLogged) {
-                missingLogged = true;
-                LOGGER.warn("[KuayueHeightFix] 未在 TrackMaterial.ALL 中找到命名空间为 {} 的轨道类型，"
-                        + "本次不扩充寻路集合（若时刻表无法把 Kuayue 轨道规划进路线，请把此日志反馈给作者）",
-                        namespace);
-            }
-            return Collections.emptySet();
-        }
-        Set<TrackMaterial.TrackType> immutable = Collections.unmodifiableSet(found);
-        cachedNamespace = namespace;
-        cached = immutable;
-        LOGGER.info("[KuayueHeightFix] 已解析 {} 轨道类型 {} 个：{}", namespace, immutable.size(),
-                describe(immutable));
-        return immutable;
+    /** 配置代次变化后调用，使缓存失效。 */
+    public static void invalidate() {
+        cachedRevision = -1;
+        loggedResult = false;
     }
 
-    private static String describe(Set<TrackMaterial.TrackType> types) {
-        StringBuilder sb = new StringBuilder();
-        for (TrackMaterial.TrackType type : types) {
-            if (sb.length() > 0) {
-                sb.append(", ");
-            }
-            sb.append(type.id);
+    public static Set<TrackMaterial.TrackType> allowed() {
+        int revision = KuayueHeightConfig.revision();
+        if (revision == cachedRevision) {
+            return cached;
         }
-        return sb.toString();
+        cached = scan();
+        cachedRevision = revision;
+        return cached;
     }
 
-    /**
-     * 方块状态是否是「本模组负责的目标轨道」（默认 Kuayue 命名空间的轨道方块）。
-     *
-     * <p>判据与寻路扩充完全一致：轨道方块的注册表 ID 命名空间 == 配置的 {@code trackNamespace}。
-     * 用注册表命名空间而不是材质对象，是因为前者不依赖 {@code TrackMaterial.ALL} 是否已注册，
-     * 在交互发生的那一刻一定可用。</p>
-     */
-    public static boolean isTargetTrack(BlockState state) {
-        if (state == null || !(state.getBlock() instanceof ITrackBlock)) {
+    public static boolean isTargetNamespace(String namespace) {
+        return namespace != null && !namespace.isBlank()
+                && namespace.trim().equals(KuayueHeightConfig.trackNamespace());
+    }
+
+    /** 转向架 style 是否属于 Hexie —— 只有它的可寻路集合需要被扩充。 */
+    public static boolean isHexieStyle(BogeyStyle style) {
+        if (style == null || style.id == null) {
             return false;
         }
-        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        return id != null && KuayueHeightConfig.trackNamespace().equals(id.getNamespace());
+        return HEXIE_NAMESPACE.equals(style.id.getNamespace());
+    }
+
+    private static Set<TrackMaterial.TrackType> scan() {
+        String target = KuayueHeightConfig.trackNamespace();
+        Set<TrackMaterial.TrackType> found = new LinkedHashSet<>();
+        Set<String> excluded = new LinkedHashSet<>();
+        for (TrackMaterial material : TrackMaterial.ALL.values()) {
+            if (material == null || material.trackType == null) {
+                continue;
+            }
+            ResourceLocation id = material.trackType.id;
+            if (id == null || !target.equals(id.getNamespace())) {
+                continue;
+            }
+            if (KuayueHeightConfig.isTrackTypeExcluded(id.toString())) {
+                excluded.add(id.toString());
+                continue;
+            }
+            found.add(material.trackType);
+        }
+        logOnce(found, excluded);
+        return found;
+    }
+
+    private static void logOnce(Set<TrackMaterial.TrackType> found, Set<String> excluded) {
+        if (loggedResult) {
+            return;
+        }
+        loggedResult = true;
+        String names = found.stream()
+                .map(type -> type.id.toString())
+                .sorted()
+                .collect(Collectors.joining(", "));
+        if (found.isEmpty()) {
+            LOGGER.warn("[HeightFix/Reverse/Track] 未在 TrackMaterial.ALL 中找到命名空间为 {} 的轨道类型；"
+                            + "寻路扩充与不兼容放宽将不生效（若 Kuayue 尚未注册完成，稍后会自动重试）",
+                    KuayueHeightConfig.trackNamespace());
+            return;
+        }
+        LOGGER.info("[HeightFix/Reverse/Track] 目标轨道类型 {} 个：{}", found.size(), names);
+        if (!excluded.isEmpty()) {
+            LOGGER.info("[HeightFix/Reverse/Track] 已按配置排除：{}", String.join(", ", excluded));
+        }
     }
 }

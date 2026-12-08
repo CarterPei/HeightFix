@@ -9,7 +9,10 @@
     "CarriageBogeyAccessor",
     "CarriageIncompatibleMixin",
     "NavigationPathfindingMixin",
-    "TrainEntityLiftMixin"
+    "TrainEntityLiftMixin",
+    "TrainRelocationGuardMixin",
+    "NavigationRouteDiagMixin",
+    "ScheduleRuntimeDiagMixin"
   ],
   "client": [],
   "server": []

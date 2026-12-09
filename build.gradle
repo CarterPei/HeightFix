@@ -9,7 +9,7 @@ version = mod_version
 group = mod_group
 
 base {
-    // 产物名 = archivesName-version.jar，version 取自 gradle.properties 的 mod_version
+    // 产物名 = archivesName-version.jar
     archivesName = 'HeightFix'
 }
 
@@ -26,11 +26,11 @@ repositories {
         url = 'https://maven.neoforged.net/releases'
     }
     maven {
-        // Create 与 Flywheel 官方 Maven（Create 6.x 依赖 Flywheel）
+        // Create 与 Flywheel 官方 Maven
         name = 'Creators Maven'
         url = 'https://maven.createmod.net'
     }
-    // 若上述仓库无法解析 Create，可改用 CurseMaven（需解除注释）
+    // 若上述仓库无法解析 Create，可改用 CurseMaven
     // maven {
     //     name = 'CurseMaven'
     //     url = 'https://cursemaven.com'
@@ -41,26 +41,20 @@ dependencies {
     // NeoForge 运行时
     implementation "net.neoforged:neoforge:${neo_version}"
 
-    // Create 6.0.10（compileOnly：编译期可见，运行期由玩家提供）
+    // Create 6.0.10
     compileOnly "com.simibubi.create:create-1.21.1:${create_version}:slim"
 
-    // ---- Hexie / Kuayue / kasuga_lib：可选依赖 ----
-    // 说明：这三个模组没有公开 Maven 坐标，且 Mixin 目标（TrackRailSurface）属于 Hexie。
-    // 编译期可通过本地 jar 提供（见下方 flatDir 方式），或改用 Mixin 字符串目标 + 反射规避编译依赖。
-    // 推荐做法：将用户提供的 jar 复制到 libs/ 目录后，用 fileTree 引入（compileOnly）。
-    // TODO: 取消注释并按实际 jar 名调整，或在 libs/ 目录放置对应 jar。
-    // compileOnly fileTree(dir: 'libs', include: ['*.jar'])
+  
 }
 
 minecraft {
-    // TODO: 若需 runClient / runServer 联调，取消下面注释并补齐 mappings。
-    // mappings channel: mappings_channel, version: mappings_version
+ 
 }
 
-// 将 Create 声明为运行期依赖，便于 runClient/runServer 联调（可选，默认关闭）
-// dependencies {
-//     runtimeOnly "com.simibubi.create:create-1.21.1:${create_version}:slim"
-// }
+// 将 Create 声明为运行期依赖
+dependencies {
+     runtimeOnly "com.simibubi.create:create-1.21.1:${create_version}:slim"
+}
 
 processResources {
     def expandProps = [

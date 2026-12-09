@@ -4,10 +4,7 @@ import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
 
-/**
- * 生成 HeightFix 模组图标（512x512 PNG）。
- * 纯 Java2D 绘制：深色圆角底 + 两段不等高的钢轨 + 台阶 + 橙色向上箭头。
- */
+
 public final class MakeIcon {
 
     private static final int S = 512;
@@ -18,14 +15,14 @@ public final class MakeIcon {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 
-        // 背景：深色圆角 + 竖向渐变
+        // 背景
         RoundRectangle2D bg = new RoundRectangle2D.Double(0, 0, S, S, 112, 112);
         g.setPaint(new GradientPaint(0, 0, new Color(0x23, 0x2E, 0x3C),
                 0, S, new Color(0x0E, 0x14, 0x1C)));
         g.fill(bg);
         g.setClip(bg);
 
-        // 背景网格
+        // 背景网格图案
         g.setColor(new Color(255, 255, 255, 14));
         g.setStroke(new BasicStroke(1f));
         for (int x = 64; x < S; x += 64) {
@@ -35,24 +32,24 @@ public final class MakeIcon {
             g.drawLine(0, y, S, y);
         }
 
-        // 轨道参数：左侧低、右侧高
+        // 轨道图案
         int leftTop = 336;
         int rightTop = 268;
         int stepX = 256;
         int leftX0 = 56, leftX1 = stepX;
         int rightX0 = stepX, rightX1 = 456;
 
-        // 台阶（竖直连接段）
+        // 台阶图案
         g.setColor(new Color(0x5A, 0x68, 0x77));
         g.fill(new Rectangle2D.Double(stepX - 14, rightTop, 28, leftTop - rightTop + 14));
         g.setColor(new Color(0x8D, 0x9B, 0xAA));
         g.fill(new Rectangle2D.Double(stepX - 14, rightTop, 8, leftTop - rightTop + 14));
 
-        // 两段钢轨（轨面 + 轨腰）
+        // 轨道图案
         drawRail(g, leftX0, leftX1, leftTop);
         drawRail(g, rightX0, rightX1, rightTop);
 
-        // 箭头：从台阶上方指向右上，示意「抬高」
+        // 箭头图案
         int ax = 300, ay = 150;
         g.setColor(new Color(0xFF, 0x9E, 0x3D));
         Path2D arrow = new Path2D.Double();

@@ -1,4 +1,4 @@
-# **Change log**
+# **Changelog**
 ## **[1.0.0-alpha] - 2026-12-06**
 ### Added
 -Added compatibility between Kuayue trains and Hexie tracks.

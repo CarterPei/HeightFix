@@ -68,13 +68,13 @@ HeightFix 是一个独立的 Create 铁路兼容 Addon，让 Kuayue（跨越）�
 [[dependencies.${mod_id}]]
     modId="minecraft"
     type="required"
-    versionRange="[${minecraft_version},)"
+    versionRange="[1.21.1]"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"
-    versionRange="[${neo_version},)"
+    versionRange="[21.1,)"
     ordering="NONE"
     side="BOTH"

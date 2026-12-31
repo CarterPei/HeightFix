@@ -3,7 +3,7 @@
 
 只检查最容易出错的一类：注入处理器的方法签名与目标方法不匹配。两条硬规则：
 
-1. `@Inject` 的处理器参数 = 目标参数（逐字对齐）+ 回调。
+1. `@Inject` 的处理器参数 = 目标参数（逐字对齐，不可省略）+ 回调。
    回调类型由**目标方法的返回类型**决定，与注入点位置无关：
    目标返回 void → `CallbackInfo`；目标返回非 void → `CallbackInfoReturnable`
    （即使注入点是 HEAD 且不读返回值，也必须用 Returnable）。
@@ -207,9 +207,11 @@ def check_file(path: Path) -> list[str]:
                     f"{path.name}#{hname}: 目标 {target_name} 返回 {ret}，"
                     f"回调必须是 {expected_cb}，实际是 {cb}"
                 )
-            if body != want[:len(body)]:
+            # Mixin 运行时要求处理器参数与目标参数完全一致（少写参数会在 APPLY 阶段抛
+            # InvalidInjectionException: Invalid descriptor ... Expected (...) but found (...)）
+            if body != want:
                 problems.append(
-                    f"{path.name}#{hname}: 参数须是目标 {target_name} 的前缀\n"
+                    f"{path.name}#{hname}: 参数须与目标 {target_name} 完全一致（不可省略）\n"
                     f"    目标: {want}\n    实际: {body}"
                 )
         else:  # Redirect

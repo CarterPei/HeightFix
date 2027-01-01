@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# 用法：./build.sh [--install]
+# 用法：./build.sh
 # 可覆盖：JDK / MC_DIR / INSTANCE / NEO_VER
 set -euo pipefail
 
 PROJ="$(cd "$(dirname "$0")" && pwd)"
 cd "$PROJ"
-JDK="${JDK:-/d/.minecraft/runtime/java-runtime-delta}"
-MC_DIR="${MC_DIR:-/d/.minecraft}"
-# 开发实例：HeightFix_Test；可用 INSTANCE=... 临时覆盖
-INSTANCE="${INSTANCE:-$MC_DIR/versions/1.21.1-NeoForge_HeightFix_Test}"
+JDK="${JDK:-${JAVA_HOME:?Set JAVA_HOME or JDK to a JDK 21 directory}}"
+MC_DIR="${MC_DIR:?Set MC_DIR to your Minecraft directory}"
+INSTANCE="${INSTANCE:?Set INSTANCE to the game instance directory}"
 NEO_VER="${NEO_VER:-21.1.268}"
 NEO_LIB="$MC_DIR/libraries/net/neoforged/neoforge/$NEO_VER"
 BUILD="$PROJ/build"
@@ -26,9 +25,6 @@ MOD_ARTIFACT="$(sed -n 's/^mod_artifact=//p' gradle.properties | head -1 | tr -d
 [ -n "$MOD_ARTIFACT" ] || MOD_ARTIFACT="HeightFix-$MOD_VER"
 ARTIFACT="$MOD_ARTIFACT.jar"
 
-INSTALL=0
-[ "${1:-}" = "--install" ] && INSTALL=1
-
 say() { printf '\n\033[1;36m>> %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31m!! %s\033[0m\n' "$*" >&2; exit 1; }
 
@@ -39,7 +35,7 @@ say "Checking environment"
 "$JDK/bin/java" -version 2>&1 | head -1
 echo "Project: $PROJ"
 
-mkdir -p "$BUILD" "$TOOLS" "$LIBDIR" "$OUT" "$BUILD/arg" "$BUILD/resources"
+mkdir -p "$PROJ/libs" "$BUILD" "$TOOLS" "$LIBDIR" "$OUT" "$BUILD/arg" "$BUILD/resources"
 
 # ------------------------------------------------------- 1. 依赖 jar（ASCII 名）
 say "Preparing dependency jars"
@@ -67,7 +63,7 @@ if [ -n "$hexie" ]; then
 else
   copy_mod hexie.jar "Hexie-1.21.1"
 fi
-# 旧版使用字符串目标。新版仅编译期需要 API，可从 libs 或环境变量补齐测试实例未安装的版本。
+# 旧版使用字符串目标。新版仅编译期需要 API，可从 libs 或环境变量补齐实例未安装的版本。
 compile_api() {
   local out="$LIBDIR/$1" src="$3"
   if [ -z "$src" ]; then
@@ -216,7 +212,7 @@ for j in sorted(glob.glob(f'{proj}/build/libs/*.jar')):
     if p not in cp:
         cp.append(p)
 
-lines = ['-cp', '"' + ';'.join(cp) + '"', '-d', '"' + proj + '/build/classes"']
+lines = ['-cp', '"' + os.pathsep.join(cp) + '"', '-d', '"' + proj + '/build/classes"']
 srcs = sorted(glob.glob(f'{proj}/src/main/java/**/*.java', recursive=True))
 lines += ['"' + os.path.abspath(s).replace('\\', '/') + '"' for s in srcs]
 open(f'{proj}/build/arg/javac.args', 'w', encoding='utf-8').write('\n'.join(lines))
@@ -225,15 +221,7 @@ print(f'  source files: {len(srcs)}')
 PY
 
 # ------------------------------------------------------------------ 4. 编译
-# ------------------------------------------------- 4.0 Mixin 注入签名静态校验
-# 两次实机崩溃都源于「@Inject 回调类型与目标返回类型不匹配」，编译前先拦住。
-say "Checking mixin signatures"
-if command -v python >/dev/null 2>&1; then
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python "$PROJ/tools/check-mixins.py" || die "mixin 注入签名校验失败（见上）"
-else
-    echo "  python 不可用，跳过校验"
-fi
-
+python3 "$PROJ/tools/check-mixins.py"
 say "Compiling"
 rm -rf "$OUT"; mkdir -p "$OUT"
 "$JDK/bin/javac" -proc:none -encoding UTF-8 --release 21 -nowarn @build/arg/javac.args
@@ -338,17 +326,5 @@ if problems:
     sys.exit(1)
 print(f'  OK: modId=heightfix, 配置={configs}, 条目={len(names)}')
 PY
-
-if [ "$INSTALL" = "1" ]; then
-  say "Installing to test instance"
-  # 先清掉本 Addon 的旧 jar（只匹配 heightfix / kuayueheightfix 前缀，不动其他模组）
-  for old in "$MODS"/HeightFix-*.jar "$MODS"/heightfix-*.jar "$MODS"/kuayueheightfix-*.jar; do
-    [ -e "$old" ] || continue
-    rm -f "$old"
-    echo "  removed: $(basename "$old")"
-  done
-  cp "$JAR_PATH" "$MODS/$ARTIFACT"
-  echo "  copied to $MODS/$ARTIFACT"
-fi
 
 say "Done"

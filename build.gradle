@@ -1,7 +1,5 @@
 plugins {
     id 'java-library'
-    id 'eclipse'
-    id 'idea'
     id 'net.neoforged.gradle.userdev' version '7.0.165'
 }
 
@@ -9,7 +7,6 @@ version = mod_version
 group = mod_group
 
 base {
-    // 产物名 = archivesName-version.jar，version 取自 gradle.properties 的 mod_version
     archivesName = 'HeightFix'
 }
 
@@ -40,7 +37,6 @@ dependencies {
     compileOnly "com.simibubi.create:create-1.21.1:${create_version}:slim"
 
     compileOnly fileTree(dir: 'libs', include: ['*.jar'])
-    compileOnly fileTree(dir: 'build/libs', include: ['kuayue*.jar', 'lattice.jar', 'hexie*.jar', 'copycats.jar'])
 
 }
 
@@ -65,9 +61,6 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
-idea {
-    module {
-        downloadSources = true
-        downloadJavadoc = true
-    }
+tasks.named('jar') {
+    archiveFileName = "${mod_artifact}.jar"
 }
